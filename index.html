@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Escape Room ตามหาสระ</title>
+    <!-- นำเข้า Tailwind CSS สำหรับการจัด Layout อย่างรวดเร็วและ Responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- นำเข้าฟอนต์ Mitr จาก Google Fonts เพื่อให้อ่านง่ายสำหรับเด็ก -->
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --color-bg: #2B1845; /* ม่วงเข้ม */
+            --color-primary: #F48FB1; /* ชมพูพาสเทล */
+            --color-secondary: #CE93D8; /* ม่วงอ่อน */
+            --color-gold: #FFD54F; /* ทอง */
+        }
+
+        body {
+            font-family: 'Mitr', sans-serif;
+            background: linear-gradient(135deg, var(--color-bg) 0%, #4A235A 100%);
+            color: white;
+            overflow: hidden; /* ป้องกันการเลื่อนหน้าจอ */
+            touch-action: none; /* ป้องกันการซูมบนมือถือ */
+            user-select: none;
+        }
+
+        /* เทคนิค Glassmorphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .glass-panel {
+            background: rgba(43, 24, 69, 0.7);
+            backdrop-filter: blur(16px);
+            border: 2px solid var(--color-gold);
+            box-shadow: 0 0 20px rgba(255, 213, 79, 0.3);
+        }
+
+        /* ปุ่มเวทมนตร์ */
+        .btn-magic {
+            background: linear-gradient(45deg, var(--color-primary), var(--color-secondary));
+            border: 2px solid white;
+            box-shadow: 0 4px 15px rgba(244, 143, 177, 0.5);
+            transition: all 0.3s ease;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        .btn-magic:hover, .btn-magic:active {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 6px 20px rgba(244, 143, 177, 0.8);
+        }
+
+        .btn-choice {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            transition: all 0.2s;
+        }
+        .btn-choice:hover, .btn-choice:active {
+            background: var(--color-gold);
+            color: var(--color-bg);
+            border-color: white;
+            transform: scale(1.05);
+        }
+
+        /* Animations */
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(5deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 10px rgba(255, 213, 79, 0.5); }
+            50% { box-shadow: 0 0 25px rgba(255, 213, 79, 1); transform: scale(1.05); }
+            100% { box-shadow: 0 0 10px rgba(255, 213, 79, 0.5); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+        @keyframes doorOpenLeft {
+            to { transform: translateX(-100%); opacity: 0; }
+        }
+        @keyframes doorOpenRight {
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        .animate-float { animation: float 4s ease-in-out infinite; }
+        .animate-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+
+        /* ดวงไฟเวทมนตร์ (Magic Orbs) */
+        .magic-orb {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fff, var(--color-gold), #ff8f00);
+            box-shadow: 0 0 20px var(--color-gold), inset 0 0 10px #fff;
+            cursor: pointer;
+            animation: float 3s ease-in-out infinite, pulse-glow 2s infinite;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            z-index: 10;
+        }
+        .magic-orb::after {
+            content: "✨";
+            position: absolute;
+            font-size: 14px;
+            top: -5px; right: -5px;
+        }
+
+        /* ประตูเวทมนตร์ */
+        .magic-door-container {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 150px; height: 220px;
+            perspective: 800px;
+            z-index: 5;
+            display: none;
+        }
+        .door-frame {
+            position: absolute; width: 100%; height: 100%;
+            border: 8px solid var(--color-secondary);
+            border-radius: 100px 100px 0 0;
+            background: #000;
+            box-shadow: 0 0 30px var(--color-secondary);
+            overflow: hidden;
+        }
+        .door-portal {
+            position: absolute; width: 100%; height: 100%;
+            background: radial-gradient(circle, #fff, var(--color-primary), var(--color-bg));
+            opacity: 0.8;
+            animation: pulse-glow 2s infinite;
+        }
+        .door-left, .door-right {
+            position: absolute; top: 0; width: 50%; height: 100%;
+            background: linear-gradient(to bottom, #4A235A, #2B1845);
+            border: 2px solid var(--color-gold);
+            transition: all 1.5s ease-in-out;
+        }
+        .door-left { left: 0; transform-origin: left; }
+        .door-right { right: 0; transform-origin: right; }
+        .door-open .door-left { animation: doorOpenLeft 1.5s forwards; }
+        .door-open .door-right { animation: doorOpenRight 1.5s forwards; }
+
+        #particle-canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 50;
+        }
+    </style>
+</head>
+<body class="w-full h-screen relative">
+
+    <!-- Canvas สำหรับสร้างระบบ Particle Effect (ดาว, พลุ, ประกายแสง) -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- หน้าจอ: เมนูหลัก -->
+    <div id="screen-menu" class="absolute inset-0 flex flex-col items-center justify-center p-4 z-20">
+        <div class="glass p-8 rounded-3xl text-center max-w-md w-full animate-float">
+            <div class="text-6xl mb-4">🏰✨</div>
+            <h1 class="text-3xl md:text-4xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-pink-400 drop-shadow-md">
+                Escape Room<br>ตามหาสระ
+            </h1>
+            <p class="text-sm md:text-base text-gray-200 mb-8">การผจญภัยในอาณาจักรภาษาไทย</p>
+            
+            <button onclick="changeScreen('story')" class="btn-magic w-full py-4 rounded-xl text-xl font-bold mb-4 flex justify-center items-center gap-2">
+                <span>เริ่มผจญภัย</span> 🚀
+            </button>
+            <button onclick="openTeacherMode()" class="glass w-full py-3 rounded-xl text-lg hover:bg-white/20 transition flex justify-center items-center gap-2">
+                <span>โหมดคุณครู</span> ⚙️
+            </button>
+        </div>
+    </div>
+
+    <!-- หน้าจอ: โหมดคุณครู (ตั้งค่า) -->
+    <div id="screen-teacher" class="absolute inset-0 flex flex-col items-center justify-center p-4 z-20 hidden">
+        <div class="glass-panel p-6 rounded-2xl max-w-sm w-full">
+            <h2 class="text-2xl font-bold mb-6 text-center text-yellow-300">⚙️ การตั้งค่าสำหรับคุณครู</h2>
+            
+            <div class="mb-4">
+                <label class="block text-sm mb-2">เวลาในการเล่น (นาที):</label>
+                <select id="setting-time" class="w-full p-3 rounded-xl bg-white/10 border border-white/30 text-white outline-none focus:border-yellow-400">
+                    <option value="5" class="text-black">5 นาที</option>
+                    <option value="10" class="text-black">10 นาที</option>
+                    <option value="15" class="text-black">15 นาที</option>
+                </select>
+            </div>
+
+            <div class="mb-8">
+                <label class="block text-sm mb-2">จำนวนคำถามต่อด่าน (ข้อ):</label>
+                <select id="setting-questions" class="w-full p-3 rounded-xl bg-white/10 border border-white/30 text-white outline-none focus:border-yellow-400">
+                    <option value="2" class="text-black">2 ข้อ (เล่นไว)</option>
+                    <option value="3" class="text-black">3 ข้อ (ปานกลาง)</option>
+                    <option value="4" selected class="text-black">4 ข้อ (เต็มรูปแบบ)</option>
+                </select>
+            </div>
+
+            <div class="flex gap-4">
+                <button onclick="saveSettings()" class="btn-magic flex-1 py-3 rounded-xl font-bold">บันทึก</button>
+                <button onclick="changeScreen('menu')" class="glass flex-1 py-3 rounded-xl hover:bg-white/20">ยกเลิก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าจอ: เนื้อเรื่อง -->
+    <div id="screen-story" class="absolute inset-0 flex flex-col items-center justify-center p-4 z-20 hidden">
+        <div class="glass-panel p-8 rounded-3xl text-center max-w-md w-full">
+            <div class="text-5xl mb-4">📜</div>
+            <h2 class="text-2xl font-bold mb-4 text-pink-300">เกิดเรื่องใหญ่แล้ว!</h2>
+            <p class="text-lg leading-relaxed mb-6 text-gray-100">
+                ปีศาจคำผิดได้ขโมย <b>"สระ"</b> ของอาณาจักรเวทมนตร์ไปซ่อนไว้ในห้องแห่งความลับ!<br><br>
+                ผู้กล้า... โปรดช่วยเราตอบคำถามเพื่อปลดล็อคประตูเวทมนตร์ และนำสระกลับคืนมาด้วยเถอะ!
+            </p>
+            <button onclick="startGame()" class="btn-magic w-full py-4 rounded-xl text-xl font-bold">
+                เข้าสู่ห้องเวทมนตร์ 🪄
+            </button>
+        </div>
+    </div>
+
+    <!-- หน้าจอ: เล่นเกม (Gameplay) -->
+    <div id="screen-game" class="absolute inset-0 hidden">
+        <!-- HUD (Heads Up Display) -->
+        <div class="absolute top-0 left-0 w-full p-4 z-20">
+            <div class="glass rounded-2xl p-3 flex flex-col md:flex-row justify-between items-center gap-2">
+                <!-- ข้อมูลผู้เล่นและพลังชีวิต -->
+                <div class="flex items-center gap-4">
+                    <div class="bg-white/20 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                        👤 ผู้กล้า
+                    </div>
+                    <div id="ui-lives" class="text-xl tracking-widest text-red-400 drop-shadow-md">❤️❤️❤️</div>
+                </div>
+                
+                <!-- ด่าน และ หลอดเวลา -->
+                <div class="flex-1 w-full max-w-md px-4 flex flex-col items-center">
+                    <div id="ui-stage-text" class="text-sm font-bold text-yellow-300 mb-1">ด่านที่ 1: ดินแดนสระอะ</div>
+                    <div class="w-full h-3 bg-black/50 rounded-full overflow-hidden border border-white/20">
+                        <div id="ui-time-bar" class="h-full bg-gradient-to-r from-green-400 to-green-300 transition-all duration-1000 w-full"></div>
+                    </div>
+                </div>
+
+                <!-- คะแนนและเหรียญ -->
+                <div class="flex items-center gap-4 font-bold">
+                    <div class="flex items-center gap-1"><span class="text-2xl">🪙</span> <span id="ui-coins">0</span></div>
+                    <div class="flex items-center gap-1"><span class="text-2xl">⭐</span> <span id="ui-score">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ฉากเวทมนตร์ (ประตูและดวงไฟ) -->
+        <div class="relative w-full h-full pt-24 pb-10 px-4 flex justify-center items-center overflow-hidden">
+            <!-- ประตู -->
+            <div id="magic-door" class="magic-door-container">
+                <div class="door-frame">
+                    <div class="door-portal"></div>
+                    <div class="door-left"></div>
+                    <div class="door-right"></div>
+                </div>
+            </div>
+            <!-- พื้นที่สำหรับดวงไฟลอยได้ -->
+            <div id="orb-container" class="absolute inset-0 w-full h-full z-10 pointer-events-none">
+                <!-- Orbs จะถูกสร้างที่นี่ผ่าน JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: คำถาม -->
+    <div id="modal-question" class="absolute inset-0 bg-black/60 backdrop-blur-sm z-40 hidden flex justify-center items-center p-4">
+        <div id="question-box" class="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-md text-center transform scale-95 transition-transform duration-300">
+            <div class="text-3xl mb-2">🔮</div>
+            <h3 class="text-xl text-yellow-300 font-bold mb-4">จงเติมสระที่หายไป</h3>
+            <!-- คำศัพท์ -->
+            <div id="q-word" class="text-4xl md:text-5xl font-bold bg-white/10 py-6 rounded-2xl border border-white/20 mb-6 tracking-wide text-white drop-shadow-lg">
+                ก _ ทะ
+            </div>
+            <!-- ตัวเลือก -->
+            <div id="q-choices" class="grid grid-cols-2 gap-4">
+                <!-- ปุ่มจะถูกสร้างผ่าน JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าจอ: สรุปผล (Result / Game Over) -->
+    <div id="screen-result" class="absolute inset-0 flex flex-col items-center justify-center p-4 z-30 hidden backdrop-blur-md bg-black/40">
+        <div class="glass-panel p-8 rounded-3xl text-center max-w-sm w-full">
+            <div id="result-icon" class="text-6xl mb-4">🏆</div>
+            <h2 id="result-title" class="text-3xl font-bold mb-2 text-yellow-300">เก่งมากผู้กล้า!</h2>
+            <p id="result-desc" class="mb-6 text-gray-200">คุณสามารถนำสระทั้งหมดกลับคืนมาได้</p>
+            
+            <div class="bg-black/30 rounded-2xl p-4 mb-6 text-left space-y-2">
+                <div class="flex justify-between items-center">
+                    <span>คะแนนรวม:</span>
+                    <span id="res-score" class="font-bold text-xl text-pink-300">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>เหรียญทอง:</span>
+                    <span id="res-coins" class="font-bold text-xl text-yellow-300">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>เวลาที่เหลือ:</span>
+                    <span id="res-time" class="font-bold text-xl text-green-300">0 วินาที</span>
+                </div>
+            </div>
+
+            <button onclick="changeScreen('menu')" class="btn-magic w-full py-4 rounded-xl text-xl font-bold">
+                กลับสู่เมนูหลัก 🏠
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ---------------------------------------------------------
+        // 1. Data & State Management (ข้อมูลและสถานะของเกม)
+        // ---------------------------------------------------------
+        
+        // ฐานข้อมูลคำถามแบ่งตามด่าน
+        const gameData = [
+            {
+                stage: 1, name: "ดินแดนสระ อะ",
+                questions: [
+                    { word: "ก _ ทะ", answer: "ะ", choices: ["า", "ะ", "ิ", "ี"] },
+                    { word: "ม _ ระ", answer: "ะ", choices: ["ุ", "ู", "ะ", "า"] },
+                    { word: "ก _ ทิ", answer: "ะ", choices: ["ะ", "ิ", "ี", "า"] },
+                    { word: "ท _ เล", answer: "ะ", choices: ["า", "ะ", "ิ", "ี"] }
+                ]
+            },
+            {
+                stage: 2, name: "ป่าเวทมนตร์สระ อา",
+                questions: [
+                    { word: "ป _ ก", answer: "า", choices: ["ะ", "ิ", "า", "ี"] },
+                    { word: "ช้ _ ง", answer: "า", choices: ["า", "ะ", "ุ", "ู"] },
+                    { word: "ปล _", answer: "า", choices: ["ิ", "ี", "ะ", "า"] },
+                    { word: "ม้ _", answer: "า", choices: ["า", "ะ", "ุ", "ู"] }
+                ]
+            },
+            {
+                stage: 3, name: "ภูเขาน้ำแข็งสระ อิ/อี",
+                questions: [
+                    { word: "ห _ มะ", answer: "ิ", choices: ["ิ", "ี", "ะ", "า"] },
+                    { word: "ส _", answer: "ี", choices: ["ิ", "ี", "ุ", "ู"] },
+                    { word: "บ _ ดา", answer: "ิ", choices: ["ี", "ิ", "ะ", "า"] },
+                    { word: "ป _ ก", answer: "ี", choices: ["ิ", "ี", "ุ", "ู"] }
+                ]
+            },
+            {
+                stage: 4, name: "ถ้ำมืดสระ อุ/อู",
+                questions: [
+                    { word: "ง _", answer: "ู", choices: ["ุ", "ู", "ิ", "ี"] },
+                    { word: "ย _ ง", answer: "ุ", choices: ["ู", "ุ", "ะ", "า"] },
+                    { word: "ล _ ก", answer: "ู", choices: ["ุ", "ู", "ิ", "ี"] },
+                    { word: "พาย _", answer: "ุ", choices: ["ู", "ุ", "ะ", "า"] }
+                ]
+            },
+            {
+                stage: 5, name: "หอคอยบอส (รวมสระ)",
+                questions: [
+                    { word: "ก _ งเกง", answer: "า", choices: ["ะ", "า", "ิ", "ี"] },
+                    { word: "ด _ นสอ", answer: "ิ", choices: ["ิ", "ี", "ุ", "ู"] },
+                    { word: "ผ _ เสื้อ", answer: "ี", choices: ["ิ", "ี", "ะ", "า"] },
+                    { word: "หนังส _ อ", answer: "ื", choices: ["ิ", "ี", "ึ", "ื"] } // เพิ่มตัวเลือก สระ อึ/อื พิเศษสำหรับบอส
+                ]
+            }
+        ];
+
+        // สถานะปัจจุบันของเกม
+        let state = {
+            timeSetting: 300, // ค่าเริ่มต้น 5 นาที (300 วินาที)
+            questionsPerStageSetting: 4,
+            
+            stage: 0, // 0 ถึง 4 (แทนด่าน 1-5)
+            score: 0,
+            coins: 0,
+            lives: 3,
+            timeLeft: 300,
+            timerInterval: null,
+            
+            currentStageQuestions: [],
+            questionsAnswered: 0, // ในด่านปัจจุบันตอบไปแล้วกี่ข้อ
+            currentActiveQuestion: null // คำถามที่กำลังแสดงใน Modal
+        };
+
+        // ---------------------------------------------------------
+        // 2. Audio System (Web Audio API สังเคราะห์เสียง)
+        // ---------------------------------------------------------
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTone(freq, type, duration, vol = 0.1) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            // Envelope สำหรับเสียงให้ไม่กระชาก
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const Sound = {
+            click: () => playTone(600, 'sine', 0.1, 0.05),
+            hover: () => playTone(800, 'sine', 0.05, 0.02),
+            correct: () => {
+                playTone(523.25, 'sine', 0.1, 0.1); // C5
+                setTimeout(() => playTone(659.25, 'sine', 0.2, 0.1), 100); // E5
+                setTimeout(() => playTone(783.99, 'sine', 0.4, 0.1), 200); // G5
+            },
+            wrong: () => {
+                playTone(150, 'sawtooth', 0.3, 0.1);
+                setTimeout(() => playTone(100, 'sawtooth', 0.4, 0.1), 150);
+            },
+            door: () => {
+                playTone(200, 'square', 1.0, 0.05);
+                setTimeout(() => playTone(150, 'square', 1.0, 0.05), 500);
+            },
+            win: () => {
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    setTimeout(() => playTone(freq, 'square', 0.2, 0.1), i * 150);
+                });
+            }
+        };
+
+        // ---------------------------------------------------------
+        // 3. Particle System (Canvas เอฟเฟกต์)
+        // ---------------------------------------------------------
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y, color, type) {
+                this.x = x; this.y = y;
+                this.color = color;
+                this.type = type; // 'star', 'sparkle', 'confetti'
+                this.size = Math.random() * 5 + 2;
+                this.speedX = Math.random() * 6 - 3;
+                this.speedY = Math.random() * -6 - 2;
+                this.gravity = 0.1;
+                this.life = 1.0; // 1.0 to 0.0
+                this.decay = Math.random() * 0.02 + 0.015;
+                if(type === 'star') { this.size *= 2; this.speedY = Math.random() * -4 - 4; }
+            }
+            update() {
+                this.speedY += this.gravity;
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.life -= this.decay;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.translate(this.x, this.y);
+                if (this.type === 'star') {
+                    // วาดรูปดาว 5 แฉก
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    for (let i = 0; i < 5; i++) {
+                        ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * this.size, 
+                                 -Math.sin((18 + i * 72) * Math.PI / 180) * this.size);
+                        ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (this.size/2), 
+                                 -Math.sin((54 + i * 72) * Math.PI / 180) * (this.size/2));
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    // วงกลม/พลุ
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        function createParticles(x, y, amount, type) {
+            const colors = ['#FFD54F', '#F48FB1', '#CE93D8', '#FFFFFF', '#64FFDA'];
+            for (let i = 0; i < amount; i++) {
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                particles.push(new Particle(x, y, color, type));
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        // เอฟเฟกต์คลิกเมาส์
+        window.addEventListener('mousedown', (e) => {
+            if(e.target.tagName !== 'BUTTON' && !e.target.closest('.magic-orb')) {
+                createParticles(e.clientX, e.clientY, 5, 'sparkle');
+            }
+        });
+
+        // ---------------------------------------------------------
+        // 4. Game Flow & UI Logic (ระบบหน้าจอและการเล่น)
+        // ---------------------------------------------------------
+
+        // ฟังก์ชันเปลี่ยนหน้าจอ
+        function changeScreen(screenId) {
+            Sound.click();
+            document.querySelectorAll('body > div[id^="screen-"]').forEach(el => {
+                if(el.id === 'screen-' + screenId) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+        }
+
+        // โหมดคุณครู
+        function openTeacherMode() {
+            changeScreen('teacher');
+            document.getElementById('setting-time').value = state.timeSetting / 60;
+            document.getElementById('setting-questions').value = state.questionsPerStageSetting;
+        }
+
+        function saveSettings() {
+            const min = parseInt(document.getElementById('setting-time').value);
+            const q = parseInt(document.getElementById('setting-questions').value);
+            state.timeSetting = min * 60;
+            state.questionsPerStageSetting = q;
+            changeScreen('menu');
+        }
+
+        // เริ่มเกม
+        function startGame() {
+            Sound.click();
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            
+            // รีเซ็ตสถานะ
+            state.score = 0;
+            state.coins = 0;
+            state.lives = 3;
+            state.timeLeft = state.timeSetting;
+            state.stage = 0;
+            
+            updateHUD();
+            startTimer();
+            changeScreen('game');
+            loadStage();
+        }
+
+        // ระบบจับเวลา
+        function startTimer() {
+            if(state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(() => {
+                state.timeLeft--;
+                
+                // อัปเดตหลอดเวลา
+                const timeBar = document.getElementById('ui-time-bar');
+                const percent = (state.timeLeft / state.timeSetting) * 100;
+                timeBar.style.width = percent + '%';
+                
+                // เปลี่ยนสีเมื่อใกล้หมด
+                if(percent < 25) {
+                    timeBar.className = "h-full bg-gradient-to-r from-red-500 to-red-400 transition-all duration-1000 w-full";
+                } else {
+                    timeBar.className = "h-full bg-gradient-to-r from-green-400 to-green-300 transition-all duration-1000 w-full";
+                }
+
+                if(state.timeLeft <= 0) {
+                    clearInterval(state.timerInterval);
+                    endGame(false, "หมดเวลาแล้ว!");
+                }
+            }, 1000);
+        }
+
+        // อัปเดต UI ด้านบน
+        function updateHUD() {
+            document.getElementById('ui-score').innerText = state.score;
+            document.getElementById('ui-coins').innerText = state.coins;
+            let heartStr = "";
+            for(let i=0; i<3; i++) {
+                heartStr += (i < state.lives) ? "❤️" : "🖤";
+            }
+            document.getElementById('ui-lives').innerText = heartStr;
+        }
+
+        // โหลดด่าน
+        function loadStage() {
+            if(state.stage >= gameData.length) {
+                endGame(true, "คุณเคลียร์ครบทุกด่านแล้ว!");
+                return;
+            }
+
+            const stageData = gameData[state.stage];
+            document.getElementById('ui-stage-text').innerText = `ด่านที่ ${state.stage + 1}: ${stageData.name}`;
+            
+            state.questionsAnswered = 0;
+            // สุ่มคำถามตามจำนวนที่ตั้งค่าไว้
+            let allQ = [...stageData.questions];
+            allQ.sort(() => 0.5 - Math.random());
+            state.currentStageQuestions = allQ.slice(0, state.questionsPerStageSetting);
+
+            // รีเซ็ตประตู
+            const door = document.getElementById('magic-door');
+            door.style.display = 'none';
+            door.classList.remove('door-open');
+
+            spawnOrbs();
+        }
+
+        // สร้างดวงไฟเวทมนตร์
+        function spawnOrbs() {
+            const container = document.getElementById('orb-container');
+            container.innerHTML = '';
+            
+            // ทำให้ดวงไฟกระจายตัว ไม่ทับกันมาก
+            const positions = [
+                {top: 20, left: 20}, {top: 20, left: 70},
+                {top: 60, left: 20}, {top: 60, left: 70},
+                {top: 40, left: 50}
+            ];
+            
+            // สุ่มตำแหน่ง
+            positions.sort(() => 0.5 - Math.random());
+
+            for(let i=0; i<state.currentStageQuestions.length; i++) {
+                const orb = document.createElement('div');
+                orb.className = 'magic-orb pointer-events-auto';
+                
+                // กำหนดตำแหน่งให้อยู่ในกรอบจอ
+                const pos = positions[i % positions.length];
+                // เพิ่มความ Random เล็กน้อย
+                const rTop = pos.top + (Math.random()*10 - 5);
+                const rLeft = pos.left + (Math.random()*10 - 5);
+                
+                orb.style.top = rTop + '%';
+                orb.style.left = rLeft + '%';
+                orb.style.animationDelay = (Math.random() * 2) + 's';
+                orb.innerHTML = "?";
+
+                orb.onclick = (e) => {
+                    Sound.click();
+                    createParticles(e.clientX, e.clientY, 10, 'star');
+                    orb.style.display = 'none'; // ซ่อนดวงไฟนี้
+                    showQuestion(i);
+                };
+
+                container.appendChild(orb);
+            }
+        }
+
+        // แสดง Pop-up คำถาม
+        function showQuestion(qIndex) {
+            const qData = state.currentStageQuestions[qIndex];
+            state.currentActiveQuestion = qData;
+
+            const modal = document.getElementById('modal-question');
+            const box = document.getElementById('question-box');
+            
+            document.getElementById('q-word').innerText = qData.word;
+            
+            const choicesContainer = document.getElementById('q-choices');
+            choicesContainer.innerHTML = '';
+            
+            // สุ่มตำแหน่งตัวเลือก
+            let choices = [...qData.choices];
+            // ทำให้แน่ใจว่ามีคำตอบที่ถูกเสมอ
+            if(!choices.includes(qData.answer)) {
+                choices[0] = qData.answer;
+            }
+            choices.sort(() => 0.5 - Math.random());
+
+            choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-choice py-4 rounded-xl text-2xl font-bold font-["Mitr"]';
+                btn.innerText = choice;
+                btn.onmouseenter = Sound.hover;
+                btn.onclick = () => checkAnswer(choice, btn);
+                choicesContainer.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+            // Effect ขยายกล่อง
+            setTimeout(() => {
+                box.classList.remove('scale-95');
+                box.classList.add('scale-100');
+            }, 50);
+        }
+
+        // ตรวจคำตอบ
+        function checkAnswer(selectedChoice, btnElement) {
+            const modal = document.getElementById('modal-question');
+            const box = document.getElementById('question-box');
+
+            if(selectedChoice === state.currentActiveQuestion.answer) {
+                // ตอบถูก
+                Sound.correct();
+                btnElement.classList.add('bg-green-400', 'border-green-300', 'text-white');
+                
+                // แทนที่ช่องว่างด้วยคำตอบ
+                document.getElementById('q-word').innerText = state.currentActiveQuestion.word.replace('_', selectedChoice).replace(' ', '').replace(' ', '');
+                
+                // Effect ดาว
+                const rect = btnElement.getBoundingClientRect();
+                createParticles(rect.left + rect.width/2, rect.top + rect.height/2, 30, 'star');
+
+                state.score += 100;
+                state.coins += 10;
+                updateHUD();
+
+                setTimeout(() => {
+                    closeModal(modal, box);
+                    state.questionsAnswered++;
+                    checkStageClear();
+                }, 1000);
+
+            } else {
+                // ตอบผิด
+                Sound.wrong();
+                btnElement.classList.add('bg-red-500', 'text-white');
+                box.classList.add('animate-shake');
+                
+                state.lives--;
+                updateHUD();
+
+                setTimeout(() => {
+                    box.classList.remove('animate-shake');
+                    btnElement.classList.remove('bg-red-500', 'text-white');
+                    if(state.lives <= 0) {
+                        closeModal(modal, box);
+                        endGame(false, "พลังชีวิตหมดแล้ว!");
+                    }
+                }, 500);
+            }
+        }
+
+        function closeModal(modal, box) {
+            box.classList.remove('scale-100');
+            box.classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 200);
+        }
+
+        // ตรวจสอบว่าผ่านด่านหรือยัง
+        function checkStageClear() {
+            if(state.questionsAnswered >= state.currentStageQuestions.length) {
+                // เคลียร์ด่าน เปิดประตู
+                const door = document.getElementById('magic-door');
+                door.style.display = 'block';
+                
+                setTimeout(() => {
+                    Sound.door();
+                    door.classList.add('door-open');
+                    
+                    // สุ่มตำแหน่งจุดพลุฉลองกลางจอ
+                    createParticles(window.innerWidth/2, window.innerHeight/2, 50, 'confetti');
+                    
+                    setTimeout(() => {
+                        state.stage++;
+                        loadStage();
+                    }, 2000); // รอประตูเปิดสุดแล้วเปลี่ยนด่าน
+                }, 500);
+            }
+        }
+
+        // จบเกม (ชนะ หรือ แพ้)
+        function endGame(isWin, message) {
+            clearInterval(state.timerInterval);
+            
+            const screen = document.getElementById('screen-result');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const desc = document.getElementById('result-desc');
+            
+            if(isWin) {
+                Sound.win();
+                icon.innerText = "🏆✨";
+                title.innerText = "ภารกิจสำเร็จ!";
+                title.className = "text-3xl font-bold mb-2 text-yellow-300";
+                
+                // โบนัสคะแนนตามชีวิตและเวลาที่เหลือ
+                const timeBonus = state.timeLeft * 2;
+                const lifeBonus = state.lives * 500;
+                state.score += timeBonus + lifeBonus;
+                
+                desc.innerHTML = `${message}<br><span class="text-sm text-yellow-200">โบนัสเวลา +${timeBonus} | โบนัสชีวิต +${lifeBonus}</span>`;
+                
+                // จุดพลุฉลองรัวๆ
+                let burst = 0;
+                let burstInterval = setInterval(() => {
+                    createParticles(Math.random() * window.innerWidth, Math.random() * window.innerHeight * 0.5, 40, 'confetti');
+                    burst++;
+                    if(burst > 5) clearInterval(burstInterval);
+                }, 500);
+
+            } else {
+                Sound.wrong();
+                icon.innerText = "🥀";
+                title.innerText = "Game Over";
+                title.className = "text-3xl font-bold mb-2 text-red-400";
+                desc.innerText = message + " ลองพยายามใหม่อีกครั้งนะผู้กล้า!";
+            }
+
+            document.getElementById('res-score').innerText = state.score;
+            document.getElementById('res-coins').innerText = state.coins;
+            document.getElementById('res-time').innerText = state.timeLeft + " วินาที";
+
+            changeScreen('result');
+        }
+
+    </script>
+</body>
+</html>
